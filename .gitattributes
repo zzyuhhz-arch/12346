@@ -1,0 +1,9 @@
+# 统一换行符：源码与脚本在仓库里存 LF（避免在 Linux 上 clone 后 make 报 missing separator）
+* text=auto eol=lf
+
+# 二进制文件不做行尾转换
+*.png  binary
+*.gif  binary
+*.elf  binary
+*.bin  binary
+*.hex  binary
