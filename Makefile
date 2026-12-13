@@ -52,6 +52,10 @@ QEMUFLAGS := -M mps2-an385 -cpu cortex-m3 -nographic -monitor none
 
 .PHONY: all run clean size dump check-tools
 
+# 默认目标是 all（不加这一行的话，第一个出现的普通目标是 check-tools，
+# 直接敲 make 会"什么都不编译、还返回成功" —— 我第一次就踩了这个坑）
+.DEFAULT_GOAL := all
+
 # 先检查工具链在不在 PATH 里，报错比 127 友好
 check-tools:
 	@command -v $(CC) >/dev/null 2>&1 || { \
