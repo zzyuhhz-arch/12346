@@ -1,0 +1,45 @@
+
+==================================================================
+  E1  Cortex-M3 bare-metal firmware  (QEMU machine: mps2-an385)
+  build Dec 13 2026 20:02:47
+  no SDK / no HAL / no RTOS / no semihosting
+==================================================================
+
+[uart] TX ok: this line itself is the proof
+[init] .data probe = 0x12345678  (must be 0x12345678, proves Reset_Handler copied .data)
+
+--- 0) reference values -------------------------------------------
+CPUID      0x410FC231  (Cortex-M3 part 0xC23 -> real value 0x410FC231, no help)
+SYST_CALIB 0x0000270F  (TENMS, nonzero here, no help either)
+
+--- 1) debug unit (DWT) ------------------------------------------
+DWT_CTRL before  0x00000000   (real M3 reset value 0x40000000)
+DWT_CTRL after   0x00000000   (after DEMCR.TRCENA + CYCCNTENA)
+CYCCNT  first    0x00000000
+CYCCNT  second   0x00000000   delta = 0
+check1 verdict   EMULATOR
+
+--- 2) code region: RAM or flash? --------------------------------
+target  0x0003F000   (inside the 0x00000000 code region)
+write   0xA5A55A5A
+read    0xA5A55A5A   (equal -> RAM; differs -> flash)
+fault   0   (1 = store raised BusFault/HardFault)
+check2 verdict   EMULATOR
+
+--- 3) UART transmit timing --------------------------------------
+STATE idle          0x00000000
+BAUDDIV for probe   0x000FFFFF  (~23 baud: one byte takes ~0.4 s)
+STATE during TX     0x00000000  (bit0 = TXBF, real chip MUST be 1 here)
+STATE later         0x00000000
+check3 verdict   EMULATOR
+
+--- ref) unmapped address 0x60000000 (tried, NOT used) -----------
+read    0x60000000   fault = 1   CFSR = 0x00008200
+note: QEMU raises BusFault too (same as silicon), verdict REAL-CHIP -- therefore excluded from voting
+
+==================================================================
+  VERDICT: QEMU emulator (mps2-an385)
+  evidence: emulator=3  real-chip=0  (each check = 1 vote)
+==================================================================
+
+[halt] Ctrl-A then X to quit QEMU.

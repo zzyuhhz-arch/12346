@@ -1,7 +1,7 @@
 # E1 · Cortex-M3 裸机固件（QEMU mps2-an385）
 
 从零手写链接脚本、异常向量表、复位启动代码与 UART 驱动，在 QEMU 模拟的 **ARM MPS2-AN385（Cortex-M3）**
-上运行一套最小裸机固件，并用**两种互相独立的方法**判断当前环境是模拟器还是真实芯片。
+上运行一套最小裸机固件，并用**三种互相独立的方法**判断当前环境是模拟器还是真实芯片。
 
 > 不使用任何厂商 SDK / HAL / IDE 工程 / RTOS，不使用半主机（semihosting）。
 > 全部代码只依赖 `arm-none-eabi-gcc` 与 QEMU。
@@ -62,12 +62,12 @@ qemu-system-arm -M mps2-an385 -cpu cortex-m3 -nographic -monitor none -kernel bu
 > （内容与实机一致，但不是屏幕录像）。若需要真实录屏版本：`Win + Alt + R` 录完转 GIF，
 > 直接覆盖 `demo.gif` 即可。
 
-真实串口输出（完整日志见 [docs/03-实测与预期值.md](docs/03-实测与预期值.md)）：
+真实串口输出（完整日志：[`run-output.txt`](run-output.txt)）：
 
 ```
 ==================================================================
   E1  Cortex-M3 bare-metal firmware  (QEMU machine: mps2-an385)
-  build Dec 13 2026 19:26:16
+  build Dec 13 2026 20:02:47
   no SDK / no HAL / no RTOS / no semihosting
 ==================================================================
 
@@ -88,29 +88,40 @@ read    0xA5A55A5A   (equal -> RAM; differs -> flash)
 fault   0   (1 = store raised BusFault/HardFault)
 check2 verdict   EMULATOR
 
+--- 3) UART transmit timing --------------------------------------
+STATE idle          0x00000000
+BAUDDIV for probe   0x000FFFFF  (~23 baud: one byte takes ~0.4 s)
+STATE during TX     0x00000000  (bit0 = TXBF, real chip MUST be 1 here)
+STATE later         0x00000000
+check3 verdict   EMULATOR
+
 ==================================================================
   VERDICT: QEMU emulator (mps2-an385)
-  evidence: emulator=2  real-chip=0  (each check = 1 vote)
+  evidence: emulator=3  real-chip=0  (each check = 1 vote)
 ==================================================================
 ```
 
 ---
 
-## 两种独立检查
+## 三种独立检查
 
-| | 检查 ① 调试子系统 | 检查 ② 代码区介质 |
-|---|---|---|
-| 层次 | 架构层（有没有这块硬件） | 物理层（这块内存能不能写） |
-| 动作 | 读 `DWT_CTRL`(`0xE0001000`)，使能 `CYCCNT` 后读两次 | 往 `0x0003F000` 写 `0xA5A55A5A` 再读回 |
-| 真芯片 | `DWT_CTRL = 0x40000000`，`CYCCNT` 递增 | 读回不符 / 触发 BusFault（Flash） |
-| QEMU 实测 | `0x00000000`，差值恒 0 | 原样读回 `0xA5A55A5A`，无异常 |
-| 结论 | 无 DWT → 模拟器 | 可写 RAM → 模拟器 |
+| | ① 调试子系统 | ② 代码区介质 | ③ UART 时序 |
+|---|---|---|---|
+| 层次 | 架构层（有没有这块硬件） | 物理层（这块内存能不能写） | 时序层（外设有没有真实耗时） |
+| 动作 | 读 `DWT_CTRL`(`0xE0001000`)，使能 `CYCCNT` 后读两次 | 往 `0x0003F000` 写 `0xA5A55A5A` 再读回 | 把波特率调到 23，写一个字节后立刻读 `STATE.TXBF` |
+| 真芯片 | `DWT_CTRL = 0x40000000`，`CYCCNT` 递增 | 读回不符 / BusFault（Flash） | `TXBF = 1`（发送缓冲占用中） |
+| QEMU 实测 | `0x00000000`，差值恒 0 | 原样读回 `0xA5A55A5A`，无异常 | `STATE` 恒 `0x00000000` |
+| 结论 | 无 DWT → 模拟器 | 可写 RAM → 模拟器 | 从不忙 → 没模拟时序 → 模拟器 |
 
-> 为什么"独立"：一条查"实现者有没有做这个组件"，一条查"这块地址的物理属性"，
+> 为什么"独立"：三条分别盯着**调试组件**、**存储介质**、**外设时序**，
 > 机理、失效原因、判据都不相交。详见 [docs/02-检测原理.md](docs/02-检测原理.md)。
+>
+> 检查 ② 有个已知边界：真 AN385 板上 `0x00000000` 也是 SRAM，所以它只能区分
+> "QEMU vs Flash 型 MCU"，**区分不了"QEMU vs 真 AN385 板"** —— 这个缺口正是检查 ③ 补上的。
 
-同时打印了 `CPUID`、`SYST_CALIB` 作为参考值，但**实测证明它们没有区分力**
-（QEMU 与真 M3 相同），不参与判决 —— 这一段试错记录在 [docs/04-失败尝试.md](docs/04-失败尝试.md)。
+另外还试过 `CPUID`、`SYST_CALIB`、`MPU_TYPE`、UART PrimeCell ID、未映射地址、MPU 禁访区等 8 个候选判据，
+**实测全部被 QEMU 忠实模拟**，因此都不投票。这张"试探 → 实测 → 否掉"的表在
+[docs/04-失败尝试.md](docs/04-失败尝试.md) 的 A7。
 
 ---
 
@@ -122,9 +133,10 @@ check2 verdict   EMULATOR
 | 异常向量表（自行编写） | [`src/startup.c`](src/startup.c) → `g_vectors[48]` |
 | 复位启动程序（自行编写） | [`src/startup.c`](src/startup.c) → `Reset_Handler` |
 | UART 输出、不用半主机 | [`src/uart.c`](src/uart.c)（直接写 CMSDK 寄存器） |
-| 两种独立检查 + 原始数值 | [`src/checks.c`](src/checks.c) |
+| 三种独立检查 + 原始数值 | [`src/checks.c`](src/checks.c) |
 | `make run` 构建并运行 | [`Makefile`](Makefile) |
 | ELF | [`release/firmware.elf`](release/firmware.elf) |
+| 运行结果 | [`run-output.txt`](run-output.txt)（真实串口输出原文） |
 | 启动过程说明 | [docs/01-启动过程.md](docs/01-启动过程.md) |
 | 检查原理 | [docs/02-检测原理.md](docs/02-检测原理.md) |
 | 实测与预期值 | [docs/03-实测与预期值.md](docs/03-实测与预期值.md) |
@@ -146,11 +158,12 @@ check2 verdict   EMULATOR
 ├── src/
 │   ├── startup.c             向量表 + Reset_Handler（搬 .data / 清 .bss）
 │   ├── uart.c                CMSDK APB UART0 驱动 + puthex/putdec
-│   ├── checks.c              两种独立检测
-│   ├── fault.c               HardFault 现场打印（CFSR/HFSR/BFAR/PC）
+│   ├── checks.c              三种独立检测 + 一条"试过但无效"的参考项
+│   ├── fault.c               四种 Fault 统一现场打印（CFSR/HFSR/BFAR/PC）
 │   └── main.c                主流程与判决
 ├── docs/                     01~05 说明文档
 ├── release/firmware.elf      交付用 ELF
+├── run-output.txt            真实串口输出原文（运行结果）
 └── demo.gif                  运行演示
 ```
 

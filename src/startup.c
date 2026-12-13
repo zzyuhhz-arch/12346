@@ -20,7 +20,11 @@ extern uint32_t __bss_end;
 int main(void);
 
 void Reset_Handler(void);
-void HardFault_Handler(void); /* 在 fault.c 里实现，能打印错误现场 */
+/* 四个 Fault 处理函数都在 fault.c 里，共用同一段"打印现场"的代码 */
+void HardFault_Handler(void);
+void MemManage_Handler(void);
+void BusFault_Handler(void);
+void UsageFault_Handler(void);
 
 /* 其余异常 / 中断统一去死循环：本项目不开中断，跑到这里说明有 bug */
 static void Default_Handler(void)
@@ -42,10 +46,10 @@ const vector_t g_vectors[48] = {
     (vector_t)&_estack,        /* [0]  初始栈顶 SP = 0x20400000 */
     Reset_Handler,             /* [1]  复位入口 */
     Default_Handler,           /* [2]  NMI */
-    HardFault_Handler,         /* [3]  HardFault —— 出任何事都来这里 */
-    Default_Handler,           /* [4]  MemManage */
-    Default_Handler,           /* [5]  BusFault */
-    Default_Handler,           /* [6]  UsageFault */
+    HardFault_Handler,         /* [3]  HardFault —— 兜底，出任何事最终都来这里 */
+    MemManage_Handler,         /* [4]  MemManage —— MPU 违规 */
+    BusFault_Handler,          /* [5]  BusFault —— 总线错误 */
+    UsageFault_Handler,        /* [6]  UsageFault —— 非法指令等 */
     0, 0, 0, 0,                /* [7..10] 保留 */
     Default_Handler,           /* [11] SVCall */
     Default_Handler,           /* [12] DebugMonitor */
