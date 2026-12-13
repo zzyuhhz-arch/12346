@@ -166,10 +166,14 @@ check2 verdict   EMULATOR
 
 ## AI 交流截图
 
-> 以下 3 张为真实对话截图，展示思路提出、判断与改进过程（非伪造）。
+> 以下 3 张为真实对话截图（我的原始提问 + AI 的回复），未做任何修饰。
 
-![AI 对话 1：确定"两种独立检查"的方案](screenshots/ai-1.png)
+![AI 对话 1：我把题目要求丢给 AI，让它先翻译成可执行的计划，并强调"先给计划、我确认了再装工具"](screenshots/ai-1.png)
 
-![AI 对话 2：发现 static 变量被常量折叠导致 .data 为空](screenshots/ai-2.png)
+![AI 对话 2：我确认安装后，AI 一边下载一边先写工程骨架，并先用本机已有编译器验证代码能编过](screenshots/ai-2.png)
 
-![AI 对话 3：QEMU UART 不建模 TXBF 的规避方案](screenshots/ai-3.png)
+![AI 对话 3：我要求停下来汇报进度，AI 给出分阶段状态表并说明剩余工作量](screenshots/ai-3.png)
+
+> 说明：这 3 张覆盖的是"需求拆解 → 环境落地 → 进度把控"的主线。
+> 技术判断类的对话（例如"为什么 CPUID 不能用来区分模拟器""static 变量被 -O2 折叠导致 .data 为 0"）
+> 记录在 [docs/04-失败尝试.md](docs/04-失败尝试.md) 与 [docs/05-工具与AI使用.md](docs/05-工具与AI使用.md) 里。
