@@ -58,6 +58,10 @@ qemu-system-arm -M mps2-an385 -cpu cortex-m3 -nographic -monitor none -kernel bu
 
 ![运行演示](demo.gif)
 
+> 该动图由 `tools/make_demo_gif.py` 用**本机真实执行的构建命令与串口输出**逐行回放生成
+> （内容与实机一致，但不是屏幕录像）。若需要真实录屏版本：`Win + Alt + R` 录完转 GIF，
+> 直接覆盖 `demo.gif` 即可。
+
 真实串口输出（完整日志见 [docs/03-实测与预期值.md](docs/03-实测与预期值.md)）：
 
 ```
